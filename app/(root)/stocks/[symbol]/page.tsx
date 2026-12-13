@@ -1,12 +1,13 @@
 import TradingViewWidget from "@/components/TradingViewWidget";
+import TechnicalAnalysisWidget from "@/components/TechnicalAnalysisWidget";
 import WatchlistButton from "@/components/WatchlistButton";
 import { RuledHeading } from "@/components/chart/Apparatus";
 import { isInWatchlist } from "@/lib/actions/watchlist.actions";
+import { getTradingViewSymbol } from "@/lib/actions/finnhub.actions";
 import {
   SYMBOL_INFO_WIDGET_CONFIG,
   CANDLE_CHART_WIDGET_CONFIG,
   BASELINE_WIDGET_CONFIG,
-  TECHNICAL_ANALYSIS_WIDGET_CONFIG,
   COMPANY_PROFILE_WIDGET_CONFIG,
   COMPANY_FINANCIALS_WIDGET_CONFIG,
 } from "@/lib/constants";
@@ -16,7 +17,10 @@ const scriptUrl =
 
 export default async function StockDetails({ params }: StockDetailsPageProps) {
   const { symbol } = await params;
-  const inWatchlist = await isInWatchlist(symbol);
+  const [inWatchlist, tvSymbol] = await Promise.all([
+    isInWatchlist(symbol),
+    getTradingViewSymbol(symbol),
+  ]);
   const ticker = symbol.toUpperCase();
 
   return (
@@ -77,11 +81,7 @@ export default async function StockDetails({ params }: StockDetailsPageProps) {
 
           <section>
             <RuledHeading>Signals</RuledHeading>
-            <TradingViewWidget
-              scriptUrl={`${scriptUrl}technical-analysis.js`}
-              config={TECHNICAL_ANALYSIS_WIDGET_CONFIG(symbol)}
-              height={400}
-            />
+            <TechnicalAnalysisWidget symbol={tvSymbol} />
             <p className="mt-3 font-text text-[0.875rem] italic leading-snug text-ink-2">
               A summary of what common price indicators currently read. A
               starting point for a question, not an instruction.
