@@ -39,6 +39,41 @@ async function fetchJSON<T>(
 
 export { fetchJSON };
 
+// Finnhub names exchanges in full ("NASDAQ NMS - GLOBAL MARKET"); TradingView
+// wants its own short prefix. Order matters: Arca and American are NYSE too.
+const TRADINGVIEW_EXCHANGES: [match: string, prefix: string][] = [
+  ["NASDAQ", "NASDAQ"],
+  ["ARCA", "AMEX"],
+  ["AMERICAN", "AMEX"],
+  ["NYSE MKT", "AMEX"],
+  ["NEW YORK STOCK EXCHANGE", "NYSE"],
+  ["NYSE", "NYSE"],
+  ["OTC", "OTC"],
+];
+
+// "aapl" -> "NASDAQ:AAPL". Falls back to the bare ticker when the exchange is
+// unknown or Finnhub is unreachable, and TradingView resolves it as best it can.
+export const getTradingViewSymbol = cache(
+  async (symbol: string): Promise<string> => {
+    const ticker = symbol.toUpperCase();
+    if (ticker.includes(":")) return ticker;
+
+    const token = process.env.FINNHUB_API_KEY ?? NEXT_PUBLIC_FINNHUB_API_KEY;
+    if (!token) return ticker;
+
+    try {
+      const url = `${FINNHUB_BASE_URL}/stock/profile2?symbol=${encodeURIComponent(ticker)}&token=${token}`;
+      const profile = await fetchJSON<Profile2>(url, 86400);
+      const exchange = (profile?.exchange ?? "").toUpperCase();
+      const match = TRADINGVIEW_EXCHANGES.find(([m]) => exchange.includes(m));
+      return match ? `${match[1]}:${ticker}` : ticker;
+    } catch (e) {
+      console.error("Error resolving TradingView symbol for", ticker, e);
+      return ticker;
+    }
+  },
+);
+
 export const searchStocks = cache(
   async (query?: string): Promise<StockWithWatchlistStatus[]> => {
     try {
